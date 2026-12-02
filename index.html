@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yummy Kitchen — Past Simple</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{
+    margin:0;height:100%;overflow:hidden;
+    font-family:'Comic Sans MS','Chalkboard SE','Trebuchet MS',system-ui,sans-serif;
+    background:#2a2118;color:#5a3d22;
+    user-select:none;-webkit-user-select:none;touch-action:none;
+  }
+  #app{display:flex;flex-direction:column;height:100dvh}
+
+  /* ---------- TOP TRAY ---------- */
+  #tray{
+    flex:0 0 auto;z-index:6;
+    background:linear-gradient(#fffaf2,#ffeacf);
+    border-bottom:3px solid #d9a86c;
+    padding:6px 10px 8px;
+    box-shadow:0 4px 12px rgba(0,0,0,.18);
+  }
+  .trayhead{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    font-size:13px;font-weight:700;color:#8a5a2b;margin-bottom:6px;
+  }
+  .trayhead .title{font-size:16px;margin-right:4px}
+  .trayhead .hint{
+    margin-right:auto;font-size:12px;font-weight:600;color:#a07a4e;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .trayhead button{
+    font:inherit;font-size:12px;padding:4px 12px;border-radius:20px;
+    border:2px solid #d9a86c;background:#fff;color:#8a5a2b;cursor:pointer;
+  }
+  .trayhead button:hover{background:#ffeacf}
+
+  #foods{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));
+    gap:6px;max-height:152px;overflow-y:auto;overflow-x:hidden;
+    padding-right:4px;
+  }
+  #foods::-webkit-scrollbar{width:9px}
+  #foods::-webkit-scrollbar-thumb{background:#e0b184;border-radius:9px}
+  #foods::-webkit-scrollbar-track{background:#fff3e2;border-radius:9px}
+
+  .food{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:5px 2px;border-radius:14px;border:2px solid #f0d5b4;background:#fff;
+    cursor:grab;touch-action:none;font:inherit;
+    transition:transform .12s ease,box-shadow .12s ease,border-color .12s;
+  }
+  .food .emoji{font-size:34px;line-height:1.05;pointer-events:none}
+  .food .lbl{font-size:11px;color:#8a6a4a;line-height:1.15;letter-spacing:-.2px;text-align:center;pointer-events:none}
+  .food:hover{transform:translateY(-2px) scale(1.06);box-shadow:0 5px 12px rgba(180,130,80,.35);border-color:#e0b184}
+  .food.dragging{opacity:.3}
+
+  @media (max-height:620px){
+    .food .emoji{font-size:26px}
+    #foods{max-height:112px;grid-template-columns:repeat(auto-fill,minmax(74px,1fr))}
+    .food .lbl{font-size:10px}
+  }
+
+  /* ---------- STAGE ---------- */
+  #stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;
+    background:radial-gradient(circle at 50% 40%,#3b2f24,#171210)}
+  #scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #scene text{font-family:inherit}
+
+  /* ---------- BUBBLES ---------- */
+  .bubble{
+    position:absolute;pointer-events:none;z-index:10;
+    transform:translate(-50%,-100%) scale(.4);opacity:0;
+    transition:transform .22s cubic-bezier(.34,1.56,.64,1),opacity .2s;
+    background:#fff;border:3px solid #d9a86c;border-radius:16px;
+    padding:5px 14px;font-size:17px;font-weight:700;color:#5a3d22;
+    white-space:nowrap;box-shadow:0 6px 14px rgba(0,0,0,.25);
+  }
+  .bubble.show{transform:translate(-50%,-100%) scale(1);opacity:1}
+  .bubble.chat{font-size:13px;padding:3px 10px;border-width:2px;border-color:#bcd6ea;color:#4a6b85}
+
+  /* ---------- GHOST ---------- */
+  .ghost{
+    position:fixed;transform:translate(-50%,-50%);
+    font-size:56px;pointer-events:none;z-index:9999;
+    filter:drop-shadow(0 8px 10px rgba(0,0,0,.35));
+  }
+
+  /* ---------- SVG ANIMATIONS ---------- */
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+  @keyframes wag{0%,100%{transform:rotate(-20deg)}50%{transform:rotate(24deg)}}
+  @keyframes tailSway{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(12deg)}}
+  @keyframes lick{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-16deg)}}
+  @keyframes steamUp{0%{opacity:0;transform:translateY(8px)}40%{opacity:.9}100%{opacity:0;transform:translateY(-16px)}}
+  @keyframes talk{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.25)}}
+  @keyframes pop{0%{transform:scale(0) rotate(-25deg)}70%{transform:scale(1.18) rotate(6deg)}100%{transform:scale(1)}}
+
+  #girl,#twin1,#twin2{transform-box:fill-box;transform-origin:50% 100%;animation:bob 3.4s ease-in-out infinite}
+  #twin2{animation-delay:-1.7s}
+  #girl{animation-delay:-.8s}
+
+  .dog-tail{transform-box:fill-box;transform-origin:0% 100%;animation:wag 1s ease-in-out infinite}
+  .cat-tail{transform-box:fill-box;transform-origin:100% 100%;animation:tailSway 2.6s ease-in-out infinite}
+  .cat-paw{transform-box:fill-box;transform-origin:50% 95%;animation:lick 1.6s ease-in-out infinite}
+  .cat-head{transform-box:fill-box;transform-origin:50% 100%;animation:bob 2.4s ease-in-out infinite}
+  .dog-head{transform-box:fill-box;transform-origin:70% 100%;animation:bob 2s ease-in-out infinite}
+  .steam path{animation:steamUp 2.6s ease-in-out infinite}
+  .steam path:nth-child(2){animation-delay:1.3s}
+
+  /* --- twins chatting to each other --- */
+  @keyframes headA{0%,100%{transform:rotate(0deg)}20%{transform:rotate(5deg)}50%{transform:rotate(2deg)}75%{transform:rotate(4deg)}}
+  @keyframes headB{0%,100%{transform:rotate(0deg)}20%{transform:rotate(-5deg)}50%{transform:rotate(-2deg)}75%{transform:rotate(-4deg)}}
+  #twin1 .head-turn{transform-box:view-box;transform-origin:622px 356px;animation:headA 9s ease-in-out infinite}
+  #twin2 .head-turn{transform-box:view-box;transform-origin:748px 356px;animation:headB 9s ease-in-out infinite;animation-delay:-2s}
+
+  @keyframes chatter{
+    0%,100%{transform:scaleY(1)}
+    2%{transform:scaleY(.3)}4%{transform:scaleY(1)}6%{transform:scaleY(.35)}8%{transform:scaleY(1)}
+    40%{transform:scaleY(1)}42%{transform:scaleY(.3)}44%{transform:scaleY(1)}46%{transform:scaleY(.4)}48%{transform:scaleY(1)}
+  }
+  #twin1Mouth,#twin2Mouth,#girlMouth{transform-box:fill-box;transform-origin:center}
+  #twin1Mouth{animation:chatter 8s ease-in-out infinite}
+  #twin2Mouth{animation:chatter 8s ease-in-out infinite .55s}
+
+  /* --- birds outside the window --- */
+  .bird{transform-box:view-box}
+  .bird path{fill:none;stroke:#4a5560;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+  @keyframes flyA{0%{transform:translate(-30px,0)}45%{transform:translate(120px,-16px)}100%{transform:translate(300px,6px)}}
+  @keyframes flyB{0%{transform:translate(-30px,4px)}50%{transform:translate(140px,10px)}100%{transform:translate(300px,-8px)}}
+  .b1{animation:flyA 13s linear infinite}
+  .b2{animation:flyB 17s linear infinite;animation-delay:-6s}
+  .b3{animation:flyA 21s linear infinite;animation-delay:-13s}
+
+  /* --- water from the tap --- */
+  @keyframes flow{to{stroke-dashoffset:-16}}
+  .flow{animation:flow .7s linear infinite}
+  @keyframes splashPulse{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.35);opacity:.45}}
+  .splash{transform-box:fill-box;transform-origin:center;animation:splashPulse .8s ease-in-out infinite}
+  .splash.d2{animation-delay:.25s}
+  .splash.d3{animation-delay:.5s}
+
+  /* --- mom washing up --- */
+  @keyframes washMove{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(-4px) rotate(-1.2deg)}}
+  #momHands .wash{transform-box:view-box;transform-origin:509px 306px;animation:washMove 1.7s ease-in-out infinite}
+
+  .food-item{transform-box:fill-box;transform-origin:center}
+  .food-item.new{animation:pop .4s cubic-bezier(.34,1.56,.64,1)}
+
+  /* talking must win over chatter */
+  .talking #girlMouth,.talking #twin1Mouth,.talking #twin2Mouth{
+    transform-box:fill-box;transform-origin:center;animation:talk .26s ease-in-out infinite;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= TOP TRAY ================= -->
+  <header id="tray">
+    <div class="trayhead">
+      <span class="title">🍽️ Yummy Kitchen</span>
+      <span class="hint">Drag the food to May, Tom, Bill, the cat 🐱 or the dog 🐶</span>
+      <button id="sound">🔊 Sound: On</button>
+      <button id="reset">Reset</button>
+    </div>
+    <div id="foods"></div>
+  </header>
+
+  <!-- ================= STAGE ================= -->
+  <main id="stage">
+    <svg id="scene" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="gWall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fdf3e4"/><stop offset="1" stop-color="#f3e0c6"/>
+        </linearGradient>
+        <linearGradient id="gTable" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#e5b077"/><stop offset="1" stop-color="#c98a4b"/>
+        </linearGradient>
+        <linearGradient id="gOven" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#5c6b7d"/><stop offset="1" stop-color="#3c4858"/>
+        </linearGradient>
+        <radialGradient id="gGlow">
+          <stop offset="0" stop-color="#ffb347" stop-opacity=".95"/>
+          <stop offset="1" stop-color="#ff8c00" stop-opacity="0"/>
+        </radialGradient>
+        <clipPath id="winClip"><rect x="379" y="21" width="242" height="149" rx="4"/></clipPath>
+      </defs>
+
+      <!-- ===== WALL & FLOOR ===== -->
+      <rect x="0" y="0" width="1000" height="470" fill="url(#gWall)"/>
+      <rect x="0" y="452" width="1000" height="148" fill="#ead6b8"/>
+      <g stroke="#dcc4a2" stroke-width="3" opacity=".75">
+        <line x1="0" y1="500" x2="1000" y2="500"/>
+        <line x1="0" y1="545" x2="1000" y2="545"/>
+        <line x1="0" y1="590" x2="1000" y2="590"/>
+      </g>
+      <rect x="0" y="448" width="1000" height="10" fill="#d9bf9a"/>
+
+      <!-- ===== WINDOW ===== -->
+      <g>
+        <rect x="372" y="18" width="256" height="158" rx="6" fill="#bfe3f7" stroke="#c08c52" stroke-width="8"/>
+        <circle cx="562" cy="58" r="20" fill="#ffe680"/>
+        <path d="M 376 132 Q 440 94 500 126 Q 560 158 624 120 L 624 172 L 376 172 Z" fill="#a9dc8c"/>
+        <path d="M 376 150 Q 440 122 500 147 Q 560 172 624 142 L 624 172 L 376 172 Z" fill="#8ecb70"/>
+      </g>
+
+      <!-- ===== BIRDS FLYING OUTSIDE ===== -->
+      <g clip-path="url(#winClip)">
+        <g class="bird b1" transform="translate(392,66)">
+          <path d="M0 0 q7 -8 14 0 q7 -8 14 0"/>
+        </g>
+        <g class="bird b2" transform="translate(400,112)">
+          <path d="M0 0 q6 -7 12 0 q6 -7 12 0"/>
+        </g>
+        <g class="bird b3" transform="translate(386,42)">
+          <path d="M0 0 q5 -6 10 0 q5 -6 10 0"/>
+        </g>
+      </g>
+
+      <!-- window panes & curtains (over the birds) -->
+      <g>
+        <line x1="500" y1="22" x2="500" y2="172" stroke="#c08c52" stroke-width="6"/>
+        <line x1="376" y1="98" x2="624" y2="98" stroke="#c08c52" stroke-width="6"/>
+        <path d="M 356 12 Q 394 14 394 62 Q 394 124 366 178 L 346 178 Q 366 100 356 12 Z" fill="#f7a1b5" opacity=".92"/>
+        <path d="M 644 12 Q 606 14 606 62 Q 606 124 634 178 L 654 178 Q 634 100 644 12 Z" fill="#f7a1b5" opacity=".92"/>
+      </g>
+
+      <!-- ===== UPPER CABINETS ===== -->
+      <g>
+        <rect x="-10" y="-10" width="330" height="128" rx="8" fill="#d9a86c"/>
+        <g fill="#f2cd9a" stroke="#bd8a52" stroke-width="2">
+          <rect x="4" y="6" width="100" height="96" rx="6"/>
+          <rect x="112" y="6" width="100" height="96" rx="6"/>
+          <rect x="220" y="6" width="92" height="96" rx="6"/>
+        </g>
+        <g fill="#a5743f">
+          <rect x="86" y="52" width="8" height="20" rx="4"/>
+          <rect x="194" y="52" width="8" height="20" rx="4"/>
+          <rect x="300" y="52" width="8" height="20" rx="4"/>
+        </g>
+        <rect x="680" y="-10" width="330" height="128" rx="8" fill="#d9a86c"/>
+        <g fill="#f2cd9a" stroke="#bd8a52" stroke-width="2">
+          <rect x="688" y="6" width="100" height="96" rx="6"/>
+          <rect x="796" y="6" width="100" height="96" rx="6"/>
+          <rect x="904" y="6" width="92" height="96" rx="6"/>
+        </g>
+        <g fill="#a5743f">
+          <rect x="778" y="52" width="8" height="20" rx="4"/>
+          <rect x="886" y="52" width="8" height="20" rx="4"/>
+        </g>
+      </g>
+
+      <!-- ===== FRIDGE ===== -->
+      <g>
+        <rect x="18" y="140" width="150" height="316" rx="14" fill="#eef5f8" stroke="#b6c8d3" stroke-width="3"/>
+        <path d="M 18 154 a 14 14 0 0 1 14 -14 h 122 a 14 14 0 0 1 14 14 v 60 h -150 z" fill="#dde9f0"/>
+        <line x1="18" y1="214" x2="168" y2="214" stroke="#b6c8d3" stroke-width="3"/>
+        <rect x="144" y="168" width="9" height="36" rx="4.5" fill="#9db2be"/>
+        <rect x="144" y="232" width="9" height="62" rx="4.5" fill="#9db2be"/>
+        <circle cx="56" cy="180" r="9" fill="#ff9db0"/>
+        <circle cx="82" cy="176" r="7" fill="#8fd3f4"/>
+        <rect x="38" y="246" width="42" height="34" rx="3" fill="#fff3b0" stroke="#e8d98a" stroke-width="2"/>
+        <line x1="45" y1="257" x2="73" y2="257" stroke="#d8c98a" stroke-width="2"/>
+        <line x1="45" y1="266" x2="66" y2="266" stroke="#d8c98a" stroke-width="2"/>
+      </g>
+
+      <!-- ===== MOM (behind the counter, washing dishes) ===== -->
+      <g id="mom">
+        <rect x="502" y="176" width="14" height="24" rx="6" fill="#eec3a0"/>
+        <path d="M 468 340 L 478 212 Q 509 196 540 212 L 550 340 Z" fill="#7c6bb0"/>
+        <path d="M 486 340 L 490 234 Q 509 224 528 234 L 532 340 Z" fill="#f3e6d6" opacity=".92"/>
+        <ellipse cx="509" cy="152" rx="30" ry="28" fill="#4a3220"/>
+        <circle cx="509" cy="119" r="12" fill="#4a3220"/>
+        <ellipse cx="509" cy="156" rx="24" ry="26" fill="#f4cba8"/>
+        <path d="M 485 150 Q 487 126 509 124 Q 531 126 533 150 Q 522 134 509 134 Q 496 134 485 150 Z" fill="#4a3220"/>
+        <circle cx="500" cy="158" r="3.4" fill="#3b2a1e"/>
+        <circle cx="518" cy="158" r="3.4" fill="#3b2a1e"/>
+        <circle cx="493" cy="166" r="5" fill="#f6a3a3" opacity=".55"/>
+        <circle cx="525" cy="166" r="5" fill="#f6a3a3" opacity=".55"/>
+        <path d="M 502 170 Q 509 177 516 170" stroke="#c4544a" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      </g>
+
+      <!-- ===== COUNTER + SINK ===== -->
+      <g>
+        <rect x="166" y="352" width="664" height="104" fill="#d8c4a8"/>
+        <rect x="160" y="332" width="676" height="24" rx="4" fill="#efe4d2"/>
+        <rect x="160" y="352" width="676" height="8" fill="#c9b598"/>
+        <rect x="432" y="324" width="150" height="34" rx="10" fill="#cdd8de"/>
+        <rect x="440" y="330" width="134" height="22" rx="8" fill="#9fb0ba"/>
+        <path d="M 508 326 L 508 292 Q 508 276 492 276 L 476 276" stroke="#b9c8d2" stroke-width="9" fill="none" stroke-linecap="round"/>
+        <circle cx="508" cy="330" r="7" fill="#9fb0ba"/>
+        <g fill="#e3d2b9" stroke="#c0aa8c" stroke-width="2">
+          <rect x="180" y="372" width="120" height="74" rx="4"/>
+          <rect x="314" y="372" width="120" height="74" rx="4"/>
+          <rect x="600" y="372" width="120" height="74" rx="4"/>
+          <rect x="734" y="372" width="80" height="74" rx="4"/>
+        </g>
+        <g fill="#a08c6e">
+          <circle cx="240" cy="410" r="4"/><circle cx="374" cy="410" r="4"/>
+          <circle cx="660" cy="410" r="4"/><circle cx="774" cy="410" r="4"/>
+        </g>
+      </g>
+
+      <!-- ===== RUNNING WATER + SPLASHES ===== -->
+      <g id="waterStream">
+        <path d="M 476 278 Q 474 300 476 322" stroke="#9fd8f5" stroke-width="7" fill="none" stroke-linecap="round" opacity=".9"/>
+        <path class="flow" d="M 476 278 Q 474 300 476 322" stroke="#eaf9ff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-dasharray="6 10"/>
+        <ellipse class="splash" cx="468" cy="326" rx="5" ry="2.5" fill="#bfe6fa"/>
+        <ellipse class="splash d2" cx="486" cy="328" rx="4" ry="2" fill="#bfe6fa"/>
+        <ellipse class="splash d3" cx="476" cy="331" rx="6" ry="2.5" fill="#d7f0fd"/>
+      </g>
+
+      <!-- ===== MOM'S HANDS & THE PLATE SHE IS WASHING ===== -->
+      <g id="momHands">
+        <g class="wash">
+          <path d="M 486 224 Q 482 264 488 300" stroke="#f4cba8" stroke-width="10" fill="none" stroke-linecap="round"/>
+          <path d="M 532 224 Q 536 264 530 300" stroke="#f4cba8" stroke-width="10" fill="none" stroke-linecap="round"/>
+          <ellipse cx="509" cy="320" rx="27" ry="8" fill="#e2e9ee" stroke="#b9c8d2" stroke-width="2"/>
+          <ellipse cx="509" cy="318" rx="19" ry="5" fill="#f7fbfd"/>
+          <circle cx="488" cy="304" r="9" fill="#f4cba8"/>
+          <circle cx="530" cy="304" r="9" fill="#f4cba8"/>
+        </g>
+      </g>
+
+      <!-- ===== OVEN (with food cooking inside) ===== -->
+      <g>
+        <rect x="826" y="240" width="168" height="216" rx="8" fill="url(#gOven)"/>
+        <rect x="818" y="228" width="184" height="18" rx="6" fill="#4a5666"/>
+        <ellipse cx="862" cy="237" rx="16" ry="6" fill="#2f3945"/>
+        <ellipse cx="952" cy="237" rx="16" ry="6" fill="#2f3945"/>
+        <circle cx="852" cy="262" r="8" fill="#c8d3dd"/>
+        <circle cx="882" cy="262" r="8" fill="#c8d3dd"/>
+        <circle cx="912" cy="262" r="8" fill="#c8d3dd"/>
+        <rect x="842" y="286" width="136" height="156" rx="8" fill="#2b3542"/>
+        <rect x="842" y="278" width="136" height="12" rx="6" fill="#aab6c2"/>
+        <rect x="856" y="300" width="108" height="96" rx="6" fill="#1b232c"/>
+        <circle cx="910" cy="360" r="52" fill="url(#gGlow)"/>
+        <ellipse cx="910" cy="378" rx="34" ry="10" fill="#c96a4a"/>
+        <path d="M 878 378 q 32 -28 64 0 z" fill="#f0b96a"/>
+        <path d="M 884 370 q 26 -18 52 0" fill="none" stroke="#d99a4a" stroke-width="3"/>
+        <g class="steam" stroke="#ffd9a0" stroke-width="3.5" fill="none" stroke-linecap="round" opacity=".85">
+          <path d="M 896 352 q -9 -12 0 -24"/>
+          <path d="M 920 350 q -9 -12 0 -24"/>
+        </g>
+        <line x1="856" y1="396" x2="964" y2="396" stroke="#3a4655" stroke-width="3"/>
+        <rect x="880" y="404" width="60" height="10" rx="5" fill="#aab6c2"/>
+      </g>
+
+      <!-- ===== GIRL (May) holding a knife and fork ===== -->
+      <g id="girl">
+        <rect x="219" y="338" width="22" height="32" fill="#f2c39c"/>
+        <path d="M 196 420 L 202 368 Q 230 350 258 368 L 264 420 Z" fill="#ef6f9b"/>
+        <!-- arms -->
+        <path d="M 204 376 Q 194 402 189 418" stroke="#f9d5b4" stroke-width="12" fill="none" stroke-linecap="round"/>
+        <path d="M 256 376 Q 266 402 271 418" stroke="#f9d5b4" stroke-width="12" fill="none" stroke-linecap="round"/>
+        <ellipse cx="230" cy="308" rx="46" ry="48" fill="#6b4226"/>
+        <ellipse cx="278" cy="300" rx="15" ry="24" fill="#6b4226"/>
+        <circle cx="270" cy="288" r="7" fill="#ff8fa3"/>
+        <ellipse cx="230" cy="308" rx="38" ry="40" fill="#f9d5b4"/>
+        <path d="M 191 300 Q 193 254 230 252 Q 267 254 269 300 Q 256 274 230 272 Q 204 274 191 300 Z" fill="#6b4226"/>
+        <circle cx="216" cy="306" r="5.5" fill="#3b2a1e"/>
+        <circle cx="244" cy="306" r="5.5" fill="#3b2a1e"/>
+        <circle cx="218" cy="304" r="1.8" fill="#fff"/>
+        <circle cx="246" cy="304" r="1.8" fill="#fff"/>
+        <circle cx="204" cy="322" r="7" fill="#f6a3a3" opacity=".6"/>
+        <circle cx="256" cy="322" r="7" fill="#f6a3a3" opacity=".6"/>
+        <path id="girlMouth" d="M 218 326 Q 230 340 242 326" stroke="#c4544a" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+        <!-- fork (left hand) -->
+        <g transform="translate(189,418) rotate(-12)">
+          <rect x="-2.6" y="-30" width="5.2" height="30" rx="2" fill="#cfd9e2" stroke="#9aa9b5" stroke-width="1.2"/>
+          <rect x="-6.5" y="-36" width="13" height="6" rx="2" fill="#cfd9e2" stroke="#9aa9b5" stroke-width="1.2"/>
+          <rect x="-6.2" y="-52" width="2.2" height="17" rx="1.1" fill="#cfd9e2" stroke="#9aa9b5" stroke-width="1"/>
+          <rect x="-1.1" y="-54" width="2.2" height="19" rx="1.1" fill="#cfd9e2" stroke="#9aa9b5" stroke-width="1"/>
+          <rect x="4" y="-52" width="2.2" height="17" rx="1.1" fill="#cfd9e2" stroke="#9aa9b5" stroke-width="1"/>
+        </g>
+        <!-- knife (right hand) -->
+        <g transform="translate(271,418) rotate(12)">
+          <rect x="-3" y="-18" width="6" height="18" rx="2.5" fill="#6b4226"/>
+          <path d="M -4 -18 L 4 -18 L 4 -46 Q 0 -52 -4 -46 Z" fill="#d8e2ea" stroke="#9aa9b5" stroke-width="1.2"/>
+        </g>
+        <!-- hands over the handles -->
+        <circle cx="189" cy="419" r="9.5" fill="#f9d5b4"/>
+        <circle cx="271" cy="419" r="9.5" fill="#f9d5b4"/>
+      </g>
+      <!-- May name tag -->
+      <g>
+        <rect x="196" y="218" width="68" height="28" rx="14" fill="#fff" stroke="#d9a86c" stroke-width="2.5"/>
+        <text x="230" y="237" text-anchor="middle" font-size="17" font-weight="700" fill="#8a5a2b">May</text>
+      </g>
+
+      <!-- ===== TWIN 1 (Tom) ===== -->
+      <g id="twin1">
+        <rect x="612" y="342" width="20" height="30" fill="#f2c39c"/>
+        <path d="M 594 420 L 600 372 Q 622 356 644 372 L 650 420 Z" fill="#5aa9e6"/>
+        <g class="head-turn">
+          <ellipse cx="622" cy="320" rx="33" ry="35" fill="#f9d5b4"/>
+          <path d="M 588 314 Q 590 282 622 280 Q 654 282 656 314 Q 644 292 622 292 Q 600 292 588 314 Z" fill="#3b2a1e"/>
+          <circle cx="610" cy="320" r="4.5" fill="#3b2a1e"/>
+          <circle cx="634" cy="320" r="4.5" fill="#3b2a1e"/>
+          <circle cx="611.5" cy="318.5" r="1.5" fill="#fff"/>
+          <circle cx="635.5" cy="318.5" r="1.5" fill="#fff"/>
+          <circle cx="600" cy="332" r="6" fill="#f6a3a3" opacity=".55"/>
+          <circle cx="644" cy="332" r="6" fill="#f6a3a3" opacity=".55"/>
+          <path id="twin1Mouth" d="M 612 336 Q 622 346 632 336" stroke="#c4544a" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>
+      </g>
+      <!-- Tom name tag -->
+      <g>
+        <rect x="586" y="240" width="72" height="28" rx="14" fill="#fff" stroke="#d9a86c" stroke-width="2.5"/>
+        <text x="622" y="259" text-anchor="middle" font-size="17" font-weight="700" fill="#8a5a2b">Tom</text>
+      </g>
+
+      <!-- ===== TWIN 2 (Bill) ===== -->
+      <g id="twin2">
+        <rect x="738" y="342" width="20" height="30" fill="#f2c39c"/>
+        <path d="M 720 420 L 726 372 Q 748 356 770 372 L 776 420 Z" fill="#8bc34a"/>
+        <g class="head-turn">
+          <ellipse cx="712" cy="316" rx="11" ry="18" fill="#a8562b"/>
+          <ellipse cx="784" cy="316" rx="11" ry="18" fill="#a8562b"/>
+          <ellipse cx="748" cy="320" rx="33" ry="35" fill="#f9d5b4"/>
+          <path d="M 714 314 Q 716 282 748 280 Q 780 282 782 314 Q 770 292 748 292 Q 726 292 714 314 Z" fill="#a8562b"/>
+          <circle cx="736" cy="320" r="4.5" fill="#3b2a1e"/>
+          <circle cx="760" cy="320" r="4.5" fill="#3b2a1e"/>
+          <circle cx="737.5" cy="318.5" r="1.5" fill="#fff"/>
+          <circle cx="761.5" cy="318.5" r="1.5" fill="#fff"/>
+          <circle cx="726" cy="332" r="6" fill="#f6a3a3" opacity=".55"/>
+          <circle cx="770" cy="332" r="6" fill="#f6a3a3" opacity=".55"/>
+          <path id="twin2Mouth" d="M 738 336 Q 748 346 758 336" stroke="#c4544a" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>
+      </g>
+      <!-- Bill name tag -->
+      <g>
+        <rect x="712" y="240" width="72" height="28" rx="14" fill="#fff" stroke="#d9a86c" stroke-width="2.5"/>
+        <text x="748" y="259" text-anchor="middle" font-size="17" font-weight="700" fill="#8a5a2b">Bill</text>
+      </g>
+
+      <!-- ===== TABLE ===== -->
+      <g>
+        <path d="M 110 415 L 890 415 L 958 492 L 42 492 Z" fill="url(#gTable)"/>
+        <path d="M 42 492 L 958 492 L 952 514 L 48 514 Z" fill="#a86f38"/>
+        <rect x="92" y="514" width="26" height="86" rx="6" fill="#8a5a2b"/>
+        <rect x="882" y="514" width="26" height="86" rx="6" fill="#8a5a2b"/>
+        <g stroke="#b07c42" stroke-width="2" opacity=".45">
+          <line x1="132" y1="440" x2="868" y2="440"/>
+          <line x1="112" y1="466" x2="888" y2="466"/>
+        </g>
+      </g>
+
+      <!-- ===== PLATES ===== -->
+      <g>
+        <ellipse cx="230" cy="456" rx="54" ry="19" fill="#dfe6ea" stroke="#b9c8d2" stroke-width="3"/>
+        <ellipse cx="230" cy="453" rx="40" ry="12" fill="#f7fbfd"/>
+        <ellipse cx="622" cy="456" rx="48" ry="17" fill="#dfe6ea" stroke="#b9c8d2" stroke-width="3"/>
+        <ellipse cx="622" cy="453" rx="35" ry="11" fill="#f7fbfd"/>
+        <ellipse cx="748" cy="456" rx="48" ry="17" fill="#dfe6ea" stroke="#b9c8d2" stroke-width="3"/>
+        <ellipse cx="748" cy="453" rx="35" ry="11" fill="#f7fbfd"/>
+      </g>
+
+      <!-- ===== CAT (under table, left) ===== -->
+      <g id="cat" transform="translate(170,600)">
+        <g class="cat-tail">
+          <path d="M -28 -12 Q -56 -22 -52 -60" stroke="#f2a25c" stroke-width="11" fill="none" stroke-linecap="round"/>
+        </g>
+        <ellipse cx="-6" cy="-26" rx="30" ry="26" fill="#f2a25c"/>
+        <g class="cat-head">
+          <path d="M -2 -64 L -10 -86 L 12 -72 Z" fill="#f2a25c"/>
+          <path d="M 22 -70 L 38 -86 L 34 -60 Z" fill="#f2a25c"/>
+          <path d="M 0 -66 L -5 -81 L 9 -71 Z" fill="#ffb3c1"/>
+          <path d="M 24 -69 L 34 -81 L 32 -63 Z" fill="#ffb3c1"/>
+          <circle cx="12" cy="-50" r="22" fill="#f2a25c"/>
+          <circle cx="18" cy="-56" r="4.2" fill="#3b2a1e"/>
+          <circle cx="30" cy="-56" r="4.2" fill="#3b2a1e"/>
+          <circle cx="19.3" cy="-57.6" r="1.4" fill="#fff"/>
+          <circle cx="31.3" cy="-57.6" r="1.4" fill="#fff"/>
+          <path d="M 24 -46 l 6 0 l -3 4 z" fill="#e07a7a"/>
+          <line x1="34" y1="-46" x2="48" y2="-50" stroke="#d9822b" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="34" y1="-42" x2="48" y2="-40" stroke="#d9822b" stroke-width="1.5" stroke-linecap="round"/>
+        </g>
+        <g class="cat-paw">
+          <ellipse cx="30" cy="-30" rx="9" ry="12" fill="#f2a25c" stroke="#e08d3f" stroke-width="2"/>
+          <path d="M 34 -22 q 6 7 0 13" stroke="#ff9db0" stroke-width="5" fill="none" stroke-linecap="round"/>
+        </g>
+      </g>
+
+      <!-- ===== DOG (under table, right) ===== -->
+      <g id="dog" transform="translate(800,600)">
+        <g class="dog-tail">
+          <path d="M 28 -44 Q 54 -56 52 -80" stroke="#c98a4b" stroke-width="12" fill="none" stroke-linecap="round"/>
+        </g>
+        <ellipse cx="-2" cy="-34" rx="38" ry="32" fill="#c98a4b"/>
+        <rect x="-24" y="-16" width="16" height="18" rx="7" fill="#b3783d"/>
+        <rect x="10" y="-16" width="16" height="18" rx="7" fill="#b3783d"/>
+        <g class="dog-head">
+          <ellipse cx="-50" cy="-64" rx="13" ry="24" fill="#a86f38" transform="rotate(-16 -50 -64)"/>
+          <circle cx="-38" cy="-58" r="25" fill="#c98a4b"/>
+          <ellipse cx="-60" cy="-50" rx="18" ry="13" fill="#e8c9a0"/>
+          <circle cx="-70" cy="-54" r="5" fill="#3b2a1e"/>
+          <circle cx="-46" cy="-62" r="4.5" fill="#3b2a1e"/>
+          <circle cx="-44.8" cy="-63.6" r="1.5" fill="#fff"/>
+          <path d="M -62 -42 q 4 11 12 6 z" fill="#ff8fa3"/>
+        </g>
+      </g>
+
+      <!-- food appears here (on top of everything) -->
+      <g id="foodLayer"></g>
+      <g id="hlLayer"></g>
+    </svg>
+  </main>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* =========================================================
+   DATA
+   ========================================================= */
+const FOODS = [
+  {id:'chicken',    emoji:'🍗', name:'chicken'},
+  {id:'vegetables', emoji:'🥦', name:'vegetables'},
+  {id:'icecream',   emoji:'🍦', name:'ice cream'},
+  {id:'chocolate',  emoji:'🍫', name:'chocolate'},
+  {id:'water',      emoji:'💧', name:'water'},
+  {id:'lemonade',   emoji:'🥤', name:'lemonade'},
+  {id:'pizza',      emoji:'🍕', name:'pizza'},
+  {id:'cheese',     emoji:'🧀', name:'cheese'},
+  {id:'eggs',       emoji:'🥚', name:'eggs'},
+  {id:'sandwiches', emoji:'🥪', name:'sandwiches'},
+  {id:'burgers',    emoji:'🍔', name:'burgers'},
+  {id:'chips',      emoji:'🍟', name:'chips'},
+  {id:'jelly',      emoji:'🍮', name:'jelly'},
+  {id:'milk',       emoji:'🥛', name:'milk'},
+  {id:'cake',       emoji:'🍰', name:'cake'},
+  {id:'orangejuice',emoji:'🧃', name:'orange juice'},
+  {id:'pasta',      emoji:'🍝', name:'pasta'},
+  {id:'popcorn',    emoji:'🍿', name:'popcorn'},
+  {id:'potatoes',   emoji:'🥔', name:'potatoes'},
+  {id:'meat',       emoji:'🥩', name:'meat'},
+  {id:'rice',       emoji:'🍚', name:'rice'},
+  {id:'carrots',    emoji:'🥕', name:'carrots'},
+  {id:'sausages',   emoji:'🌭', name:'sausages'},
+  {id:'biscuits',   emoji:'🍪', name:'biscuits'}
+];
+
+const ZONES = [
+  {id:'girl',  group:'girl',  cx:230, cy:456, rx:82, ry:56,
+    spots:[[198,448],[230,444],[262,448]], size:30},
+  {id:'twin1', group:'twins', cx:622, cy:456, rx:58, ry:48,
+    spots:[[600,446],[622,442],[644,446]], size:28},
+  {id:'twin2', group:'twins', cx:748, cy:456, rx:58, ry:48,
+    spots:[[726,446],[748,442],[770,446]], size:28},
+  {id:'cat',   group:'cat',   cx:170, cy:548, rx:70, ry:58,
+    spots:[[112,580],[146,592],[182,580]], size:26},
+  {id:'dog',   group:'dog',   cx:800, cy:548, rx:70, ry:58,
+    spots:[[758,580],[794,592],[830,580]], size:26}
+];
+
+/* =========================================================
+   ELEMENTS
+   ========================================================= */
+const SVGNS     = 'http://www.w3.org/2000/svg';
+const scene     = document.getElementById('scene');
+const stage     = document.getElementById('stage');
+const foodLayer = document.getElementById('foodLayer');
+const hlLayer   = document.getElementById('hlLayer');
+const foodsEl   = document.getElementById('foods');
+const soundBtn  = document.getElementById('sound');
+
+/* =========================================================
+   STATE
+   ========================================================= */
+const zoneItems = {};
+let drag = null;
+let soundOn = true;
+
+/* =========================================================
+   AUDIO CORE
+   ========================================================= */
+let ctx = null, master = null, ambienceStarted = false;
+
+function AC(){
+  if(!ctx){
+    const C = window.AudioContext || window.webkitAudioContext;
+    if(!C) return null;
+    ctx = new C();
+    master = ctx.createGain();
+    master.gain.value = soundOn ? 0.9 : 0;
+    master.connect(ctx.destination);
+  }
+  if(ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+
+/* ---------- BACKGROUND: oven + TV + running water + birds ---------- */
+function startAmbience(){
+  const c = AC();
+  if(!c || ambienceStarted) return;
+  ambienceStarted = true;
+
+  /* shared noise buffer */
+  const len  = Math.floor(c.sampleRate * 2);
+  const buf  = c.createBuffer(1, len, c.sampleRate);
+  const data = buf.getChannelData(0);
+  for(let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+  /* ---------- OVEN ---------- */
+  const ovenNoise = c.createBufferSource();
+  ovenNoise.buffer = buf; ovenNoise.loop = true;
+  const ovenLP = c.createBiquadFilter();
+  ovenLP.type = 'lowpass'; ovenLP.frequency.value = 380; ovenLP.Q.value = 0.7;
+  const ovenGain = c.createGain(); ovenGain.gain.value = 0.045;
+  ovenNoise.connect(ovenLP).connect(ovenGain).connect(master);
+  ovenNoise.start();
+
+  const hum = c.createOscillator();
+  hum.type = 'sine'; hum.frequency.value = 58;
+  const humGain = c.createGain(); humGain.gain.value = 0.016;
+  hum.connect(humGain).connect(master);
+  hum.start();
+
+  const ovenLfo = c.createOscillator();
+  ovenLfo.frequency.value = 0.13;
+  const ovenLfoGain = c.createGain(); ovenLfoGain.gain.value = 0.010;
+  ovenLfo.connect(ovenLfoGain).connect(ovenGain.gain);
+  ovenLfo.start();
+
+  /* ---------- TV in the other room (muffled) ---------- */
+  const tvNoise = c.createBufferSource();
+  tvNoise.buffer = buf; tvNoise.loop = true;
+  const tvBP = c.createBiquadFilter();
+  tvBP.type = 'bandpass'; tvBP.frequency.value = 950; tvBP.Q.value = 2.2;
+  const tvGain = c.createGain(); tvGain.gain.value = 0.028;
+  tvNoise.connect(tvBP).connect(tvGain).connect(master);
+  tvNoise.start();
+
+  const tvLfo = c.createOscillator();
+  tvLfo.type = 'sine'; tvLfo.frequency.value = 0.37;
+  const tvLfoGain = c.createGain(); tvLfoGain.gain.value = 480;
+  tvLfo.connect(tvLfoGain).connect(tvBP.frequency);
+  tvLfo.start();
+
+  const tvAmp = c.createOscillator();
+  tvAmp.type = 'triangle'; tvAmp.frequency.value = 4.2;
+  const tvAmpGain = c.createGain(); tvAmpGain.gain.value = 0.011;
+  tvAmp.connect(tvAmpGain).connect(tvGain.gain);
+  tvAmp.start();
+
+  /* ---------- RUNNING WATER (mom washing up) ---------- */
+  const waterNoise = c.createBufferSource();
+  waterNoise.buffer = buf; waterNoise.loop = true;
+  const wHP = c.createBiquadFilter();
+  wHP.type = 'highpass'; wHP.frequency.value = 650;
+  const wBP = c.createBiquadFilter();
+  wBP.type = 'bandpass'; wBP.frequency.value = 1900; wBP.Q.value = 0.85;
+  const wGain = c.createGain(); wGain.gain.value = 0.032;
+  waterNoise.connect(wHP).connect(wBP).connect(wGain).connect(master);
+  waterNoise.start();
+
+  const wLfo = c.createOscillator();
+  wLfo.frequency.value = 0.55;
+  const wLfoGain = c.createGain(); wLfoGain.gain.value = 0.011;
+  wLfo.connect(wLfoGain).connect(wGain.gain);
+  wLfo.start();
+
+  const wLfo2 = c.createOscillator();
+  wLfo2.frequency.value = 2.4;
+  const wLfo2Gain = c.createGain(); wLfo2Gain.gain.value = 260;
+  wLfo2.connect(wLfo2Gain).connect(wBP.frequency);
+  wLfo2.start();
+
+  /* ---------- BIRDS outside the window ---------- */
+  scheduleChirps();
+}
+
+function chirp(c, t){
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = 'sine';
+  const base = 1900 + Math.random() * 1100;
+  o.frequency.setValueAtTime(base, t);
+  o.frequency.exponentialRampToValueAtTime(base * 1.55, t + 0.05);
+  o.frequency.exponentialRampToValueAtTime(base * 0.85, t + 0.11);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.05, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+  o.connect(g).connect(master);
+  o.start(t); o.stop(t + 0.15);
+}
+
+function scheduleChirps(){
+  if(soundOn){
+    const c = AC();
+    if(c){
+      const n = 2 + Math.floor(Math.random() * 2);
+      for(let i = 0; i < n; i++){
+        chirp(c, c.currentTime + i * 0.14 + Math.random() * 0.06);
+      }
+    }
+  }
+  setTimeout(scheduleChirps, 2600 + Math.random() * 4200);
+}
+
+/* ---------- SOUND EFFECTS ---------- */
+function playMeow(){
+  const c = AC(); if(!c) return;
+  const t = c.currentTime;
+  const o = c.createOscillator(), g = c.createGain();
+  const lfo = c.createOscillator(), lg = c.createGain();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(620, t);
+  o.frequency.exponentialRampToValueAtTime(1050, t + 0.16);
+  o.frequency.exponentialRampToValueAtTime(430, t + 0.55);
+  lfo.frequency.value = 22; lg.gain.value = 45;
+  lfo.connect(lg); lg.connect(o.frequency);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.14, t + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+  o.connect(g).connect(master);
+  o.start(t); lfo.start(t); o.stop(t + 0.65); lfo.stop(t + 0.65);
+}
+
+function playBark(){
+  const c = AC(); if(!c) return;
+  const t0 = c.currentTime;
+  [0, 0.19].forEach(function(off){
+    const t = t0 + off;
+    const o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = 1400;
+    o.type = 'square';
+    o.frequency.setValueAtTime(430, t);
+    o.frequency.exponentialRampToValueAtTime(110, t + 0.13);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.22, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(f).connect(g).connect(master);
+    o.start(t); o.stop(t + 0.19);
+  });
+}
+
+function playChime(){
+  const c = AC(); if(!c) return;
+  const t0 = c.currentTime;
+  [523.25, 659.25, 783.99].forEach(function(fr, i){
+    const t = t0 + i * 0.09;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.value = fr;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.16, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    o.connect(g).connect(master);
+    o.start(t); o.stop(t + 0.34);
+  });
+}
+
+/* ---------- VOICE ---------- */
+function speak(text, pitch){
+  if(!soundOn) return;
+  if(!('speechSynthesis' in window)) return;
+  try{
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US'; u.rate = 0.9; u.pitch = pitch || 1.4; u.volume = 1;
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+/* =========================================================
+   SVG COORDINATE HELPERS
+   ========================================================= */
+function svgPointFromEvent(cx, cy){
+  const pt = scene.createSVGPoint();
+  pt.x = cx; pt.y = cy;
+  const m = scene.getScreenCTM();
+  if(!m) return {x:0, y:0};
+  const p = pt.matrixTransform(m.inverse());
+  return {x:p.x, y:p.y};
+}
+
+function toStagePx(x, y){
+  const pt = scene.createSVGPoint();
+  pt.x = x; pt.y = y;
+  const m = scene.getScreenCTM();
+  if(!m) return {x:0, y:0};
+  const p = pt.matrixTransform(m);
+  const r = stage.getBoundingClientRect();
+  return {x: p.x - r.left, y: p.y - r.top};
+}
+
+function zoneAt(clientX, clientY){
+  const p = svgPointFromEvent(clientX, clientY);
+  let best = null, bestD = Infinity;
+  ZONES.forEach(function(z){
+    const dx = (p.x - z.cx) / z.rx;
+    const dy = (p.y - z.cy) / z.ry;
+    const d = dx*dx + dy*dy;
+    if(d <= 1 && d < bestD){ bestD = d; best = z; }
+  });
+  return best;
+}
+
+/* =========================================================
+   SPEECH BUBBLES
+   ========================================================= */
+function showBubble(x, y, text, ms, small){
+  const p = toStagePx(x, y);
+  const el = document.createElement('div');
+  el.className = 'bubble' + (small ? ' chat' : '');
+  el.textContent = text;
+  el.style.left = p.x + 'px';
+  el.style.top  = p.y + 'px';
+  stage.appendChild(el);
+  requestAnimationFrame(function(){ el.classList.add('show'); });
+  setTimeout(function(){
+    el.classList.remove('show');
+    setTimeout(function(){ el.remove(); }, 280);
+  }, ms || 1700);
+}
+
+/* =========================================================
+   FOOD TRAY
+   ========================================================= */
+function buildTray(){
+  foodsEl.innerHTML = '';
+  FOODS.forEach(function(f){
+    const b = document.createElement('button');
+    b.className = 'food';
+    b.dataset.food = f.id;
+    b.innerHTML = '<span class="emoji">' + f.emoji + '</span>' +
+                  '<span class="lbl">' + f.name + '</span>';
+    foodsEl.appendChild(b);
+  });
+}
+buildTray();
+
+/* =========================================================
+   DRAG & DROP
+   ========================================================= */
+foodsEl.addEventListener('pointerdown', function(e){
+  const btn = e.target.closest('.food');
+  if(!btn) return;
+  e.preventDefault();
+
+  const food = FOODS.find(function(f){ return f.id === btn.dataset.food; });
+  if(!food) return;
+
+  AC();
+  startAmbience();
+
+  const ghost = document.createElement('div');
+  ghost.className = 'ghost';
+  ghost.textContent = food.emoji;
+  ghost.style.left = e.clientX + 'px';
+  ghost.style.top  = e.clientY + 'px';
+  document.body.appendChild(ghost);
+
+  btn.classList.add('dragging');
+  drag = { food: food, ghost: ghost, btn: btn };
+  highlightAt(e.clientX, e.clientY);
+});
+
+window.addEventListener('pointermove', function(e){
+  if(!drag) return;
+  drag.ghost.style.left = e.clientX + 'px';
+  drag.ghost.style.top  = e.clientY + 'px';
+  highlightAt(e.clientX, e.clientY);
+});
+
+window.addEventListener('pointerup', function(e){
+  if(!drag) return;
+  const z = zoneAt(e.clientX, e.clientY);
+  const food = drag.food;
+  const btn  = drag.btn;
+
+  drag.ghost.remove();
+  btn.classList.remove('dragging');
+  drag = null;
+  clearHighlight();
+
+  if(z){
+    btn.remove();              /* one-time use: icon disappears */
+    handleDrop(food, z);
+  }
+});
+
+window.addEventListener('pointercancel', function(){
+  if(!drag) return;
+  drag.ghost.remove();
+  drag.btn.classList.remove('dragging');
+  drag = null;
+  clearHighlight();
+});
+
+function highlightAt(cx, cy){
+  const z = zoneAt(cx, cy);
+  hlLayer.innerHTML = '';
+  if(!z) return;
+  const el = document.createElementNS(SVGNS, 'ellipse');
+  el.setAttribute('cx', z.cx);
+  el.setAttribute('cy', z.cy);
+  el.setAttribute('rx', z.rx + 8);
+  el.setAttribute('ry', z.ry + 8);
+  el.setAttribute('fill', 'none');
+  el.setAttribute('stroke', '#ffd54a');
+  el.setAttribute('stroke-width', '5');
+  el.setAttribute('stroke-dasharray', '12 9');
+  el.setAttribute('opacity', '0.95');
+  hlLayer.appendChild(el);
+}
+function clearHighlight(){ hlLayer.innerHTML = ''; }
+
+/* =========================================================
+   PLACE FOOD ON SCREEN
+   ========================================================= */
+function renderZone(zone){
+  const old = document.getElementById('food-' + zone.id);
+  if(old) old.remove();
+
+  const items = zoneItems[zone.id] || [];
+  const g = document.createElementNS(SVGNS, 'g');
+  g.id = 'food-' + zone.id;
+
+  items.forEach(function(it, i){
+    const spot = zone.spots[Math.min(i, zone.spots.length - 1)];
+    const t = document.createElementNS(SVGNS, 'text');
+    t.setAttribute('x', spot[0]);
+    t.setAttribute('y', spot[1]);
+    t.setAttribute('text-anchor', 'middle');
+    t.setAttribute('dy', '0.35em');
+    t.setAttribute('font-size', zone.size);
+    t.setAttribute('class', 'food-item' + (i === items.length - 1 ? ' new' : ''));
+    t.textContent = it.emoji;
+    g.appendChild(t);
+  });
+
+  foodLayer.appendChild(g);
+}
+
+function handleDrop(food, zone){
+  const list = zoneItems[zone.id] || (zoneItems[zone.id] = []);
+  list.push(food);
+  if(list.length > zone.spots.length) list.shift();
+  renderZone(zone);
+  react(zone);
+}
+
+/* =========================================================
+   CHARACTER REACTIONS
+   ========================================================= */
+const YUM_LINES = ['Yum!', 'Yummy!', 'Thank you!', 'Delicious!', 'Mmm, tasty!'];
+
+function react(zone){
+  if(zone.group === 'cat'){
+    showBubble(180, 512, 'Meow! 😺', 1500);
+    playMeow();
+    return;
+  }
+  if(zone.group === 'dog'){
+    showBubble(800, 512, 'Woof woof! 🐶', 1500);
+    playBark();
+    return;
+  }
+
+  const line = YUM_LINES[Math.floor(Math.random() * YUM_LINES.length)];
+  if(zone.group === 'girl'){
+    showBubble(230, 262, line, 1700);
+    flashMouth('girl');
+  }else{
+    showBubble(zone.id === 'twin1' ? 622 : 748, 268, line, 1700);
+    flashMouth('twin1');
+    flashMouth('twin2');
+  }
+  speak(line.replace(/[!]/g, ''), 1.5);
+}
+
+function flashMouth(which){
+  const el = document.getElementById(which);
+  if(!el) return;
+  el.classList.add('talking');
+  setTimeout(function(){ el.classList.remove('talking'); }, 1100);
+}
+
+/* =========================================================
+   TWINS' IDLE CHATTER (little bubbles now and then)
+   ========================================================= */
+const CHAT_LINES = ['Look!', 'Mmm!', 'Yours?', 'My turn!', '😄', 'Yummy?', 'Pass it!'];
+function twinChatter(){
+  const line = CHAT_LINES[Math.floor(Math.random() * CHAT_LINES.length)];
+  const overTom = Math.random() < 0.5;
+  showBubble(overTom ? 600 : 726, overTom ? 236 : 236, line, 1600, true);
+  setTimeout(twinChatter, 9000 + Math.random() * 9000);
+}
+setTimeout(twinChatter, 6000);
+
+/* =========================================================
+   SOUND TOGGLE
+   ========================================================= */
+soundBtn.addEventListener('click', function(){
+  AC();
+  soundOn = !soundOn;
+  if(master && ctx){
+    master.gain.setTargetAtTime(soundOn ? 0.9 : 0, ctx.currentTime, 0.05);
+  }
+  soundBtn.textContent = soundOn ? '🔊 Sound: On' : '🔇 Sound: Off';
+  if(soundOn) startAmbience();
+});
+
+/* =========================================================
+   RESET
+   ========================================================= */
+document.getElementById('reset').addEventListener('click', function(){
+  Object.keys(zoneItems).forEach(function(k){ delete zoneItems[k]; });
+  foodLayer.innerHTML = '';
+  hlLayer.innerHTML = '';
+  buildTray();
+  if('speechSynthesis' in window){
+    try{ window.speechSynthesis.cancel(); }catch(e){}
+  }
+  playChime();
+});
+
+/* =========================================================
+   HOUSEKEEPING
+   ========================================================= */
+window.addEventListener('resize', function(){
+  Array.prototype.forEach.call(document.querySelectorAll('.bubble'), function(b){ b.remove(); });
+});
+
+/* First-run greeting */
+setTimeout(function(){ showBubble(230, 262, 'Hello! 👋', 1800); }, 600);
+
+})();
+</script>
+</body>
+</html>
